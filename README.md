@@ -59,30 +59,21 @@ cd realtime-call-dispatcher
 cp .env.example .env
 ```
 
-### 2. Levantar PostgreSQL 16 y Redis 7
-```bash
-npm run infra:up
-```
-
-### 3. Instalar dependencias, aplicar migración y cargar agentes iniciales
+### 2. Levantar todo con un solo comando (Postgres + Redis + Migraciones + Seed + API + Frontend)
 ```bash
 npm install
-npm run db:migrate
-npm run db:seed
+npm run dev
 ```
+> Para recrear desde cero los volúmenes de Docker antes de iniciar:
+> ```bash
+> npm run dev:recreate
+> ```
 
-### 4. Iniciar Backend y Frontend
-En una terminal:
-```bash
-npm run dev:api
-# API + WebSocket en http://localhost:3001 (Health: http://localhost:3001/health)
-```
+Una vez iniciado:
+- **Dashboard & Consola de Agentes (Next.js):** `http://localhost:3000`
+- **API REST & WebSocket (NestJS):** `http://localhost:3001` (Healthcheck: `http://localhost:3001/health`)
 
-En una segunda terminal:
-```bash
-npm run dev:web
-# Dashboard en vivo en http://localhost:3000
-```
+*(Opcional: también puedes levantar cada capa por separado con `npm run infra:up`, `npm run db:migrate`, `npm run db:seed`, `npm run dev:api` y `npm run dev:web`.)*
 
 ---
 
