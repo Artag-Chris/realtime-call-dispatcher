@@ -136,7 +136,7 @@ export interface RealtimeGatewayPort {
 }
 
 export interface QueuePort {
-  enqueueDistribution(callId: string): Promise<void>;
+  enqueueDistribution(callId: string, attemptKey?: string): Promise<void>;
   scheduleRingTimeout(callId: string, delayMs: number): Promise<void>;
   scheduleQueueTimeout(callId: string, delayMs: number): Promise<void>;
   cancelTimers(callId: string): Promise<void>;
