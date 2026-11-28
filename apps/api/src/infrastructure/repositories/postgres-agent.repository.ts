@@ -124,7 +124,12 @@ export class PostgresAgentRepository implements AgentRepositoryPort {
       `UPDATE agents
        SET received_calls = received_calls + 1,
            updated_at = NOW()
-       WHERE id = ANY($1::uuid[])`,
+       WHERE id IN (
+         SELECT id FROM agents
+         WHERE id = ANY($1::uuid[])
+         ORDER BY id ASC
+         FOR UPDATE
+       )`,
       [agentIds],
     );
   }

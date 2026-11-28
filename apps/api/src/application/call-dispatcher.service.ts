@@ -31,6 +31,8 @@ import { MetricsService } from './metrics.service';
 @Injectable()
 export class CallDispatcherService implements OnModuleInit {
   private readonly logger = new Logger(CallDispatcherService.name);
+  private metricsTimer: NodeJS.Timeout | null = null;
+  private metricsDirty = false;
 
   constructor(
     @Inject(CALL_REPOSITORY_PORT) private readonly callRepo: CallRepositoryPort,
@@ -72,13 +74,20 @@ export class CallDispatcherService implements OnModuleInit {
     return Number(process.env.QUEUE_TIMEOUT_MS || 20000);
   }
 
-  private async broadcastMetrics(): Promise<void> {
-    try {
-      const snapshot = await this.metricsService.getSnapshot();
-      this.realtime.emitMetricsSnapshot(snapshot);
-    } catch (err: any) {
-      this.logger.debug(`Metrics broadcast skipped: ${err?.message}`);
-    }
+  private broadcastMetrics(): void {
+    this.metricsDirty = true;
+    if (this.metricsTimer) return;
+    this.metricsTimer = setTimeout(async () => {
+      this.metricsTimer = null;
+      if (!this.metricsDirty) return;
+      this.metricsDirty = false;
+      try {
+        const snapshot = await this.metricsService.getSnapshot();
+        this.realtime.emitMetricsSnapshot(snapshot);
+      } catch (err: any) {
+        this.logger.debug(`Metrics broadcast skipped: ${err?.message}`);
+      }
+    }, 250);
   }
 
   async ingestWebhook(
