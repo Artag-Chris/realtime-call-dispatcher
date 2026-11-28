@@ -1,4 +1,4 @@
-# Arquitectura Técnica — Ecomfy Real-Time Call Dispatcher
+# Arquitectura Técnica — Real-Time Call Dispatcher
 
 Este documento detalla las decisiones de arquitectura, el ciclo de vida formal de las llamadas (FSM), el control de concurrencia ACID, la estrategia de desacoplamiento de proveedores telefónicos, la instrumentación de latencia (`t0..t5`), los resultados reales del benchmark de 500 llamadas concurrentes y la hoja de ruta a producción.
 

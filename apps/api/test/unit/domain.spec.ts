@@ -73,7 +73,7 @@ describe('SimultaneousRingStrategy', () => {
   const makeAgent = (overrides: Partial<Agent>): Agent => ({
     id: 'agent-1',
     name: 'Agent 1',
-    email: 'a1@ecomfy.io',
+    email: 'a1@callops.io',
     status: AgentStatus.AVAILABLE,
     campaigns: ['medicare-q4'],
     verticals: ['medicare'],

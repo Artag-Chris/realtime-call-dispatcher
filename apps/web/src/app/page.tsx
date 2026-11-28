@@ -360,11 +360,11 @@ export default function DispatcherDashboard() {
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6">
           <div className="flex items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br from-blue-600 to-cyan-400 font-black text-slate-950 shadow-lg shadow-cyan-500/20">
-              E
+              CD
             </div>
             <div>
               <h1 className="text-base font-bold tracking-tight text-white sm:text-lg">
-                Ecomfy <span className="text-cyan-400">Real-Time Call Dispatcher</span>
+                Real-Time <span className="text-cyan-400">Call Dispatcher</span>
               </h1>
               <p className="text-xs text-slate-400">
                 Arquitectura Hexagonal • Concurrencia Atómica ACID • BullMQ + Socket.IO
@@ -692,7 +692,7 @@ export default function DispatcherDashboard() {
               <input
                 required
                 type="email"
-                placeholder="email@ecomfy.io"
+                placeholder="email@callops.io"
                 value={newEmail}
                 onChange={(e) => setNewEmail(e.target.value)}
                 className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"

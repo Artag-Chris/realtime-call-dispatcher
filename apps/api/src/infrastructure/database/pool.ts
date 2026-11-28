@@ -8,7 +8,7 @@ dotenv.config();
 export function createPgPool(): Pool {
   const connectionString =
     process.env.DATABASE_URL ||
-    'postgresql://ecomfy:ecomfy_secret@localhost:5432/call_dispatcher';
+    'postgresql://dispatcher:dispatcher_secret@localhost:5432/call_dispatcher';
 
   const max = Number(process.env.DB_POOL_MAX || 25);
 

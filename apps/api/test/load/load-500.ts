@@ -60,7 +60,7 @@ async function runLoad500() {
   process.env.QUEUE_TIMEOUT_MS = '20000';
 
   console.log(`\n=============================================================`);
-  console.log(` ECOMFY LOAD BENCHMARK — ${TOTAL_CALLS} CONCURRENT CALLS`);
+  console.log(` LOAD BENCHMARK — ${TOTAL_CALLS} CONCURRENT CALLS`);
   console.log(` DB_POOL_MAX=${process.env.DB_POOL_MAX || 25} | BULLMQ_CONCURRENCY=${process.env.BULLMQ_CONCURRENCY || 25}`);
   console.log(`=============================================================\n`);
 
@@ -83,7 +83,7 @@ async function runLoad500() {
         '/api/agents',
         {
           name: `Bench Agent ${i}`,
-          email: `bench-agent-${i}@ecomfy.test`,
+          email: `bench-agent-${i}@dispatcher.test`,
           status: 'AVAILABLE',
           campaigns: ['medicare-q4'],
           verticals: ['medicare'],

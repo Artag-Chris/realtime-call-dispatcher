@@ -1,17 +1,17 @@
 # Reto 1: Estrategia Integral para Mejorar la Contactabilidad de Leads en EE. UU.
 
-> **Contexto:** Ecomfy comercializa y distribuye leads de seguros en Estados Unidos hacia agentes comerciales que operan mediante dialers automáticos y flujos de llamadas. Este documento presenta un diagnóstico técnico-comercial, la separación de esferas de control, el análisis de alternativas tecnológicas con costos en orden de magnitud, la arquitectura propuesta, el marco de medición y el plan de ejecución para incrementar la contactabilidad efectiva en un **+30%**.
+> **Contexto:** la plataforma comercializa y distribuye leads de seguros en Estados Unidos hacia agentes comerciales que operan mediante dialers automáticos y flujos de llamadas. Este documento presenta un diagnóstico técnico-comercial, la separación de esferas de control, el análisis de alternativas tecnológicas con costos en orden de magnitud, la arquitectura propuesta, el marco de medición y el plan de ejecución para incrementar la contactabilidad efectiva en un **+30%**.
 
 ---
 
 ## 1. Diagnóstico del Problema y Esferas de Control
 
-En el mercado de seguros de EE. UU. (Medicare, ACA/Health, Final Expense, Auto), una caída sostenida en la tasa de respuesta rara vez tiene una única causa. Para diseñar un producto viable dentro de Ecomfy —sin prometer resolver lo que depende de terceros— es imprescindible separar el problema en tres esferas:
+En el mercado de seguros de EE. UU. (Medicare, ACA/Health, Final Expense, Auto), una caída sostenida en la tasa de respuesta rara vez tiene una única causa. Para diseñar un producto viable dentro de la plataforma —sin prometer resolver lo que depende de terceros— es imprescindible separar el problema en tres esferas:
 
-| Esfera | Qué ocurre aquí | Qué puede hacer Ecomfy |
+| Esfera | Qué ocurre aquí | Qué puede hacer la plataforma |
 | :--- | :--- | :--- |
-| **1. Control Directo Ecomfy (Plataforma SaaS)** | Captura del lead en el funnel, consentimiento TCPA, latencia entre registro y primer intento (*Speed-to-Lead*), envío de SMS/WhatsApp/Email previo, programación de callbacks, priorización por zona horaria y enrutamiento de llamadas entrantes. | **Control total.** Puede construir productos nativos de orquestación previa al marcaje, validación de teléfonos, consentimiento auditable y *Smart Callback*. |
-| **2. Esfera del Agente (Operación y Dialer)** | Selección del dialer externo (Five9, Vicidial, Convoso, RingCentral), tamaño del pool de DIDs (números salientes), agresividad de cadencias de reintento y disciplina operativa de sus agentes. | **Control indirecto / habilitación.** Ecomfy puede ofrecer un *DID Health Monitor*, recomendaciones de cadencia anti-fatiga, integración por webhook con dialers o proveer su propio *Ecomfy Contact Cloud* (números gestionados). |
+| **1. Control Directo la plataforma (Plataforma SaaS)** | Captura del lead en el funnel, consentimiento TCPA, latencia entre registro y primer intento (*Speed-to-Lead*), envío de SMS/WhatsApp/Email previo, programación de callbacks, priorización por zona horaria y enrutamiento de llamadas entrantes. | **Control total.** Puede construir productos nativos de orquestación previa al marcaje, validación de teléfonos, consentimiento auditable y *Smart Callback*. |
+| **2. Esfera del Agente (Operación y Dialer)** | Selección del dialer externo (Five9, Vicidial, Convoso, RingCentral), tamaño del pool de DIDs (números salientes), agresividad de cadencias de reintento y disciplina operativa de sus agentes. | **Control indirecto / habilitación.** la plataforma puede ofrecer un *DID Health Monitor*, recomendaciones de cadencia anti-fatiga, integración por webhook con dialers o proveer su propio *Contact Cloud* (números gestionados). |
 | **3. Terceros y Regulación EE. UU.** | Motores de analítica anti-spam de carriers (Hiya para AT&T, First Orion para T-Mobile, TNS para Verizon), firma criptográfica STIR/SHAKEN, filtros de iOS/Android ("Silence Unknown Callers") y marco legal **TCPA / FCC / DNC**. | **Sin control directo; requiere integración y cumplimiento.** Se mitiga integrando carriers Tier-1 con *Attestation A*, registro de identidad (*Branded Calling*) y guardrails legales estrictos. |
 
 ---
@@ -33,8 +33,8 @@ Antes de invertir en integraciones costosas, instrumentaríamos un **Pipeline de
 3. **Análisis de cohortes por *Speed-to-Lead* y hora local:** Medir la curva de *Answer Rate* en cubetas (`< 1 min`, `1–5 min`, `5–30 min`, `> 30 min`) y por franja horaria del prospecto.
 4. **Control de línea telefónica (*Line Type Lookup*):** Identificar qué porcentaje de leads son móviles reales vs. VoIP/landline/inválidos.
 
-### Datos que pediríamos a Ecomfy y supuestos actuales
-Para validar estas hipótesis con datos reales, solicitaríamos a Ecomfy:
+### Datos que pediríamos a la plataforma y supuestos actuales
+Para validar estas hipótesis con datos reales, solicitaríamos a la plataforma:
 - Logs de los últimos 60–90 días de leads entregados (timestamp de creación, estado/código de área, vertical, campaña).
 - CDRs (*Call Detail Records*) o disposiciones de los dialers de agentes (intentos por lead, duración de llamada, códigos de terminación, DID utilizado).
 - Tasa base actual de contactabilidad (desglosada por vertical y cliente/agencia) y costo promedio de adquisición del lead (CPL).
@@ -42,7 +42,7 @@ Para validar estas hipótesis con datos reales, solicitaríamos a Ecomfy:
 
 **Supuestos de trabajo mientras no disponemos de esos datos:**
 - La tasa base de contacto efectivo actual se ubica entre **15% y 22%** (típico en seguros EE. UU. outbound).
-- Los funnels de Ecomfy capturan consentimiento TCPA explícito o pueden actualizarse en < 1 sprint para capturar *Prior Express Written Consent* (PEWC) auditable (ej. TrustedForm/Jornaya).
+- Los funnels de la plataforma capturan consentimiento TCPA explícito o pueden actualizarse en < 1 sprint para capturar *Prior Express Written Consent* (PEWC) auditable (ej. TrustedForm/Jornaya).
 - Un porcentaje relevante de leads se entrega a agentes con dialers heterogéneos, por lo que la Fase 1 no debe obligar a todos los agentes a migrar su dialer desde el día 1.
 
 ---
@@ -60,12 +60,12 @@ Para validar estas hipótesis con datos reales, solicitaríamos a Ecomfy:
 
 ---
 
-## 4. Propuesta de Solución: Producto **"Ecomfy Connect"**
+## 4. Propuesta de Solución: Producto **"Connect Shield"**
 
-En lugar de construir un dialer monolítico desde cero, proponemos convertir la solución en un **módulo SaaS comercializable dentro de Ecomfy ("Ecomfy Connect")** con tres pilares progresivos:
+En lugar de construir un dialer monolítico desde cero, proponemos convertir la solución en un **módulo SaaS comercializable dentro de la plataforma ("Connect Shield")** con tres pilares progresivos:
 
-1. **Pilar 1 — Pre-Call Trust & Smart Callback (Control Directo Ecomfy):**
-   - Al ingresar un lead con consentimiento TCPA verificado, Ecomfy ejecuta en `< 1s`: validación de línea + *DNC scrub* + envío de SMS contextual A2P 10DLC anunciando la llamada entrante del agente asignado y ofreciendo un botón/enlace de **Callback Inmediato** (que conecta directo con el motor de distribución en tiempo real del Reto 2).
+1. **Pilar 1 — Pre-Call Trust & Smart Callback (Control Directo la plataforma):**
+   - Al ingresar un lead con consentimiento TCPA verificado, la plataforma ejecuta en `< 1s`: validación de línea + *DNC scrub* + envío de SMS contextual A2P 10DLC anunciando la llamada entrante del agente asignado y ofreciendo un botón/enlace de **Callback Inmediato** (que conecta directo con el motor de distribución en tiempo real del Reto 2).
 2. **Pilar 2 — DID Reputation Shield (Habilitación al Agente):**
    - Panel donde los agentes registran sus DIDs (o alquilan pools gestionados vía Twilio/Telnyx). Un job diario consulta reputación en carriers, alerta cuando un número cae en *Spam Likely*, sugiere reemplazo automático y aplica reglas de *throttling* (< 50 llamadas/DID/día).
 3. **Pilar 3 — Verified Identity & Adaptive Cadence:**
@@ -77,7 +77,7 @@ En lugar de construir un dialer monolítico desde cero, proponemos convertir la 
 flowchart LR
   Lead[Funnel Lead + TCPA Consent] --> Ingest[Lead Intake & Compliance Guard]
   Ingest --> Lookup[Line Lookup + DNC Scrub]
-  Lookup --> Orchestrator[Ecomfy Connect Orchestrator]
+  Lookup --> Orchestrator[Connect Shield Orchestrator]
   Orchestrator --> SMS[A2P 10DLC Pre-Call SMS]
   Orchestrator --> Callback[Smart Callback Link -> Reto 2 Dispatcher]
   Orchestrator --> DialerSync[Webhook / API hacia Dialer del Agente]
@@ -89,9 +89,9 @@ flowchart LR
   Telemetry --> Dashboard[Panel de Contactabilidad & A/B Tests]
 ```
 
-### Modelo de Comercialización dentro de Ecomfy
+### Modelo de Comercialización dentro de la plataforma
 - **Incluido en el plan Base (Retención):** Validación de teléfono, respeto de zona horaria TCPA y enlace básico de *Smart Callback*.
-- **Add-on "Ecomfy Connect Pro" (Monetización recurrente / uso):** SMS pre-llamada A2P 10DLC, monitoreo automático de reputación de hasta N DIDs y reportes de contactabilidad por campaña (ej. fee mensual por agencia + *pass-through* con margen por SMS/minuto).
+- **Add-on "Connect Shield Pro" (Monetización recurrente / uso):** SMS pre-llamada A2P 10DLC, monitoreo automático de reputación de hasta N DIDs y reportes de contactabilidad por campaña (ej. fee mensual por agencia + *pass-through* con margen por SMS/minuto).
 - **Tier Enterprise:** Pool gestionado de DIDs con rotación automática, *STIR/SHAKEN A* y *Branded Calling*.
 
 ---
@@ -103,7 +103,7 @@ flowchart LR
 | **Telefonía Programable, SMS A2P 10DLC y STIR/SHAKEN A** | **Twilio** o **Telnyx** | SMS: **\$0.004 – \$0.008 / SMS** (+ carrier fees ~\$0.003)<br>DID local: **\$1.00 – \$1.15 / mes**<br>Voz saliente/entrante: **\$0.007 – \$0.014 / min**<br>Registro A2P 10DLC: **\$4 – \$15 / mes** por campaña | Telnyx suele ser ~30–40% más económico a escala; Twilio ofrece ecosistema y documentación más maduros. |
 | **Monitoreo de Reputación Spam & Remediación** | **Numeracle**, **Hiya** o **First Orion** | Monitoreo de DIDs: **\$0.50 – \$2.00 / DID / mes** (o planes desde **\$300 – \$1,000 / mes**)<br>Branded Calling: **\$0.02 – \$0.06 / llamada presentada** | Recomendado iniciar con monitoreo de reputación; habilitar Branded Calling solo en segmentos de alto ticket (ej. Medicare/Life). |
 | **Phone Lookup (Line Type / Carrier)** | **Twilio Lookup v2** o **Telnyx Number Lookup** | **\$0.005 – \$0.01 / consulta** | Ejecutar 1 vez por lead único al ingresar al funnel. |
-| **Cumplimiento TCPA & DNC Scrubbing** | **TrustedForm (ActiveProspect)** / **Jornaya** + **DNC.com / PossibleNOW** | Certificado consentimiento: **\$0.05 – \$0.15 / lead**<br>DNC Scrubbing: **\$200 – \$600 / mes** (según volumen) | Indispensable para proteger legalmente tanto a Ecomfy como a las agencias compradoras. |
+| **Cumplimiento TCPA & DNC Scrubbing** | **TrustedForm (ActiveProspect)** / **Jornaya** + **DNC.com / PossibleNOW** | Certificado consentimiento: **\$0.05 – \$0.15 / lead**<br>DNC Scrubbing: **\$200 – \$600 / mes** (según volumen) | Indispensable para proteger legalmente tanto a la plataforma como a las agencias compradoras. |
 
 **Ejemplo económico (10,000 leads/mes):**
 - Lookup (\$50–\$100) + 1 SMS pre-llamada (\$80–\$110) + Monitoreo de 50 DIDs (\$100–\$200) ≈ **\$250 – \$450/mes** en costos variables de infraestructura (~**\$0.03–\$0.045 por lead**), marginal frente a un CPL de seguros en EE. UU. (\$15–\$60+ USD).
@@ -119,10 +119,10 @@ Todas las métricas se calculan sobre eventos estructurados en el *Analytics Sto
 | **Tasa de Contacto Efectivo (*Effective Contact Rate* — KPI Principal)** | `(Leads únicos con conversación >= 30s) / (Total leads válidos entregados) × 100` | CDRs del dialer / Reto 2 + tabla `leads` | Mide el éxito real del **+30%** (evita inflar números con buzones de voz). |
 | **Tasa de Respuesta (*Answer Seizure Ratio — ASR*)** | `(Llamadas contestadas por humano) / (Total intentos de marcación) × 100` | Webhooks de estado de llamada + AMD (*Answering Machine Detection*) | Detecta degradación inmediata de carriers o DIDs. |
 | **Tasa de DIDs Marcados como Spam** | `(DIDs con flag Spam/Scam) / (Total DIDs activos) × 100` | API de reputación (Numeracle/Hiya) | Dispara cuarentena y rotación automática del DID afectado. |
-| **Speed-to-Lead (p50 y p95)** | `timestamp(primer_intento_contacto) - timestamp(lead_creado)` | Logs de ingesta Ecomfy + primer evento de marcación | Identifica cuellos de botella en entrega o falta de agentes disponibles. |
+| **Speed-to-Lead (p50 y p95)** | `timestamp(primer_intento_contacto) - timestamp(lead_creado)` | Logs de ingesta la plataforma + primer evento de marcación | Identifica cuellos de botella en entrega o falta de agentes disponibles. |
 | **Tasa de Conversión de Smart Callback** | `(Llamadas entrantes vía enlace Callback) / (SMS pre-llamada entregados) × 100` | Eventos SMS + motor de distribución en tiempo real (Reto 2) | Valida copy del SMS y fricción del flujo de agendamiento. |
 | **Tasa de Opt-Out SMS (`STOP`)** | `(Respuestas STOP) / (SMS entregados) × 100` | Webhooks entrantes de Twilio/Telnyx | Guardrail de calidad: si supera **2–3%**, ajustar mensaje o frecuencia. |
-| **Costo por Contacto Efectivo** | `(Costo leads + Costo Ecomfy Connect) / (Total contactos efectivos)` | Facturación APIs + tabla `leads` | Demuestra ROI positivo para comercializar el producto a agencias. |
+| **Costo por Contacto Efectivo** | `(Costo leads + Costo Connect Shield) / (Total contactos efectivos)` | Facturación APIs + tabla `leads` | Demuestra ROI positivo para comercializar el producto a agencias. |
 
 ---
 
@@ -130,7 +130,7 @@ Todas las métricas se calculan sobre eventos estructurados en el *Analytics Sto
 
 | Fase | Horizonte | Alcance | Viabilidad / Complejidad |
 | :--- | :---: | :--- | :--- |
-| **Fase 1 (Quick Wins + Medición)** | Semanas 1–3 | Instrumentación de línea base, *Line Type Lookup*, verificación TCPA/DNC, **SMS Pre-Llamada A2P 10DLC** con enlace a **Smart Callback** (conectado al motor del Reto 2) y experimento A/B controlado. | **Alta viabilidad / Baja complejidad.** Mayor retorno inmediato y 100% bajo control de Ecomfy. |
+| **Fase 1 (Quick Wins + Medición)** | Semanas 1–3 | Instrumentación de línea base, *Line Type Lookup*, verificación TCPA/DNC, **SMS Pre-Llamada A2P 10DLC** con enlace a **Smart Callback** (conectado al motor del Reto 2) y experimento A/B controlado. | **Alta viabilidad / Baja complejidad.** Mayor retorno inmediato y 100% bajo control de la plataforma. |
 | **Fase 2 (Salud de Marcación)** | Semanas 4–7 | **DID Reputation Monitor**, alertas en dashboard para agentes, reglas de cadencia anti-fatiga por zona horaria y rotación automática en pools gestionados. | **Alta viabilidad / Media complejidad.** Requiere integración con proveedor de reputación y webhooks de dialers. |
 | **Fase 3 (Identidad Verificada e IA)** | Semanas 8–12 | **STIR/SHAKEN Attestation A**, piloto de **Branded Calling** en verticales de alto margen y modelo de priorización por ventana horaria óptima. | **Media viabilidad / Media–Alta complejidad.** Depende de vetting de carriers y volumen histórico limpio. |
 
@@ -145,7 +145,7 @@ Mediría el **+30% relativo** sobre la **Tasa de Contacto Efectivo** (*Effective
 - *Ejemplo concreto:* si la línea base actual es **18.0%**, la meta de +30% relativo es alcanzar **23.4%** (+5.4 puntos porcentuales), validada mediante un **experimento A/B con grupo de control (20% holdout)** para aislar estacionalidad y cambios de tráfico.
 
 ### ¿Qué desarrollaría primero y por qué?
-Desarrollaría primero dos capacidades combinadas en un ciclo de **2–3 semanas** porque están **100% bajo control directo de Ecomfy**, no requieren reemplazar el dialer de cada agencia y atacan los dos factores que concentran > 50% de la pérdida (desconfianza ante números desconocidos + bloqueos Spam en outbound):
+Desarrollaría primero dos capacidades combinadas en un ciclo de **2–3 semanas** porque están **100% bajo control directo de la plataforma**, no requieren reemplazar el dialer de cada agencia y atacan los dos factores que concentran > 50% de la pérdida (desconfianza ante números desconocidos + bloqueos Spam en outbound):
 
 1. **Orquestador de SMS Pre-Llamada Contextual (A2P 10DLC) + Smart Callback Entrante:**
    - Al instante de crearse el lead (`< 2s`), validamos el número (*Line Lookup* + *DNC scrub* + ventana horaria TCPA) y enviamos un SMS personalizado con el nombre del prospecto, el seguro cotizado, el nombre del agente y el número desde el que recibirá la llamada — más un botón/enlace de **"Hablar ahora"** que dispara una llamada entrante directo al motor de distribución en tiempo real (Reto 2).

@@ -2,7 +2,7 @@
   "name": "realtime-call-dispatcher",
   "version": "1.0.0",
   "private": true,
-  "description": "Ecomfy Fullstack Technical Challenge — Real-Time Call Distribution Engine (Hexagonal NestJS + PostgreSQL + Redis/BullMQ + Socket.IO + Next.js)",
+  "description": "Real-Time Call Distribution Engine (Hexagonal NestJS + PostgreSQL + Redis/BullMQ + Socket.IO + Next.js)",
   "workspaces": [
     "apps/*"
   ],

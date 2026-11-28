@@ -2,9 +2,9 @@ import type { Metadata } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'Ecomfy | Real-Time Call Dispatcher',
+  title: 'Real-Time Call Dispatcher',
   description:
-    'Live operations dashboard, simultaneous ring agent console, and concurrency simulator for Ecomfy Real-Time Call Dispatcher',
+    'Live operations dashboard, simultaneous ring agent console, and concurrency simulator for Real-Time Call Dispatcher',
 };
 
 export default function RootLayout({

@@ -1,4 +1,4 @@
--- Ecomfy Real-Time Call Dispatcher Schema
+-- Real-Time Call Dispatcher Schema
 -- Idempotent DDL with ACID concurrency & webhook deduplication constraints
 
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";

@@ -5,13 +5,13 @@ const isWin = process.platform === 'win32';
 const npmCmd = isWin ? 'npm.cmd' : 'npm';
 
 function runSync(cmd, args, label) {
-  console.log(`\n[ecomfy] >>> ${label}...`);
+  console.log(`\n[dispatcher] >>> ${label}...`);
   const res = spawnSync(cmd, args, {
     stdio: 'inherit',
     shell: isWin,
   });
   if (res.status !== 0) {
-    console.error(`[ecomfy] Step failed: ${label} (exit ${res.status})`);
+    console.error(`[dispatcher] Step failed: ${label} (exit ${res.status})`);
     process.exit(res.status ?? 1);
   }
 }
@@ -47,7 +47,7 @@ async function main() {
 
   runSync('docker', ['compose', 'up', '-d'], 'Starting PostgreSQL 16 & Redis 7');
 
-  console.log('[ecomfy] Waiting for PostgreSQL (5432) and Redis (6379)...');
+  console.log('[dispatcher] Waiting for PostgreSQL (5432) and Redis (6379)...');
   await waitForPort('127.0.0.1', 5432, 30000);
   await waitForPort('127.0.0.1', 6379, 30000);
   // Brief pause for Postgres entrypoint init to settle
@@ -56,7 +56,7 @@ async function main() {
   runSync(npmCmd, ['run', 'db:migrate'], 'Applying database schema');
   runSync(npmCmd, ['run', 'db:seed'], 'Seeding default agents');
 
-  console.log('\n[ecomfy] Starting API (http://localhost:3001) & Dashboard (http://localhost:3000)...\n');
+  console.log('\n[dispatcher] Starting API (http://localhost:3001) & Dashboard (http://localhost:3000)...\n');
 
   const children = [
     spawn(npmCmd, ['run', 'dev:api'], { stdio: 'inherit', shell: isWin }),
@@ -78,13 +78,13 @@ async function main() {
   for (const child of children) {
     child.on('exit', (code) => {
       if (code && code !== 0) {
-        console.error(`[ecomfy] Child process exited with code ${code}`);
+        console.error(`[dispatcher] Child process exited with code ${code}`);
       }
     });
   }
 }
 
 main().catch((err) => {
-  console.error('[ecomfy] Startup failed:', err);
+  console.error('[dispatcher] Startup failed:', err);
   process.exit(1);
 });

@@ -1,8 +1,8 @@
-# Ecomfy — Real-Time Call Dispatcher (`realtime-call-dispatcher`)
+# Real-Time Call Dispatcher (`realtime-call-dispatcher`)
 
-Solución completa para el **Fullstack Developer Technical Challenge de Ecomfy**, compuesta por:
-1. **Reto 1 — Estrategia de Contactabilidad de Leads en EE. UU.:** Diagnóstico por esferas de control, hipótesis, proveedores con costos en orden de magnitud, arquitectura de producto (*Ecomfy Connect*), métricas con fórmulas, cumplimiento TCPA/DNC y plan de acción de 1 página para el **+30%**: [`docs/RETO_1_ESTRATEGIA_CONTACTABILIDAD.md`](./docs/RETO_1_ESTRATEGIA_CONTACTABILIDAD.md).
-2. **Reto 2 — Motor de Distribución de Llamadas en Tiempo Real (MVP Funcional):** Backend en **NestJS (Arquitectura Hexagonal)**, **PostgreSQL 16**, **Redis 7 + BullMQ**, **Socket.IO** y dashboard operativo en vivo en **Next.js 15 + Tailwind CSS**, con suite automatizada determinista y benchmark de **500 llamadas concurrentes**.
+Plataforma fullstack para distribución de llamadas en tiempo real y estrategia de contactabilidad de leads en EE. UU., compuesta por:
+1. **Estrategia de Contactabilidad de Leads en EE. UU. (+30%):** Diagnóstico por esferas de control, hipótesis, proveedores con costos en orden de magnitud, arquitectura de producto (*Connect Shield*), métricas con fórmulas, cumplimiento TCPA/DNC y plan de acción de 1 página para el **+30%**: [`docs/RETO_1_ESTRATEGIA_CONTACTABILIDAD.md`](./docs/RETO_1_ESTRATEGIA_CONTACTABILIDAD.md).
+2. **Motor de Distribución de Llamadas en Tiempo Real (MVP Funcional):** Backend en **NestJS (Arquitectura Hexagonal)**, **PostgreSQL 16**, **Redis 7 + BullMQ**, **Socket.IO** y dashboard operativo en vivo en **Next.js 15 + Tailwind CSS**, con suite automatizada determinista, botón de ráfaga en vivo y benchmark de **500 llamadas concurrentes**.
 
 ---
 

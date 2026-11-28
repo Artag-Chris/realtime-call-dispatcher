@@ -1,11 +1,11 @@
 services:
   postgres:
     image: postgres:16-alpine
-    container_name: ecomfy-dispatcher-postgres
+    container_name: call-dispatcher-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-ecomfy}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ecomfy_secret}
+      POSTGRES_USER: ${POSTGRES_USER:-dispatcher}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-dispatcher_secret}
       POSTGRES_DB: ${POSTGRES_DB:-call_dispatcher}
     ports:
       - "${POSTGRES_PORT:-5432}:5432"
@@ -13,14 +13,14 @@ services:
       - postgres_data:/var/lib/postgresql/data
       - ./apps/api/sql/001_init.sql:/docker-entrypoint-initdb.d/001_init.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-ecomfy} -d ${POSTGRES_DB:-call_dispatcher}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-dispatcher} -d ${POSTGRES_DB:-call_dispatcher}"]
       interval: 5s
       timeout: 5s
       retries: 10
 
   redis:
     image: redis:7-alpine
-    container_name: ecomfy-dispatcher-redis
+    container_name: call-dispatcher-redis
     restart: unless-stopped
     command: redis-server --appendonly yes --maxmemory-policy noeviction
     ports:

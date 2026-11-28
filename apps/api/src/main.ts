@@ -19,7 +19,7 @@ async function bootstrap() {
 
   const port = Number(process.env.API_PORT || 3001);
   await app.listen(port);
-  logger.log(`Ecomfy Real-Time Call Dispatcher API running on http://localhost:${port}`);
+  logger.log(`Real-Time Call Dispatcher API running on http://localhost:${port}`);
 }
 
 bootstrap().catch((err) => {

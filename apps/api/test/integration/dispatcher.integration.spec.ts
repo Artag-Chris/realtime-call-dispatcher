@@ -55,7 +55,7 @@ describe('Real-Time Call Dispatcher — Integration & Concurrency Suite', () => 
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         name: `Agent ${idx}`,
-        email: `agent${idx}@ecomfy.test`,
+        email: `agent${idx}@dispatcher.test`,
         status: 'AVAILABLE',
         campaigns: ['medicare-q4'],
         verticals: ['medicare'],
