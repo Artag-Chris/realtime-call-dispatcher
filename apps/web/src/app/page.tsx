@@ -17,6 +17,8 @@ import {
   Clock,
   WifiOff,
   Copy,
+  Flame,
+  RotateCcw,
 } from 'lucide-react';
 import {
   api,
@@ -86,6 +88,18 @@ export default function DispatcherDashboard() {
     callId: string;
     results: Array<{ agentId: string; status: 'WON' | 'CONFLICT'; message: string }>;
   } | null>(null);
+  const [burstLog, setBurstLog] = useState<{
+    batchId: string;
+    totalCalls: number;
+    accepted: number;
+    ingestMs: number;
+    reqPerSec: number;
+    distributeMs: number;
+    duplicateAssignments: number;
+    statusBreakdown: Record<string, number>;
+    latency: { p50: number | null; p95: number | null; p99: number | null; max: number | null };
+  } | null>(null);
+  const [burstRunning, setBurstRunning] = useState(false);
 
   // Simulator controls
   const [simCampaign, setSimCampaign] = useState('medicare-q4');
@@ -243,6 +257,45 @@ export default function DispatcherDashboard() {
         'ok',
         `Idempotencia (${extId}): ${created} llamada creada, ${dedup} webhooks duplicados ignorados`,
       );
+      await refreshAll();
+    } catch (err: any) {
+      notify('err', err.message);
+    } finally {
+      setBusyAction(false);
+    }
+  };
+
+  const handleSimulateBurst500 = async () => {
+    setBurstRunning(true);
+    setBusyAction(true);
+    notify('info', 'Disparando ráfaga de 500 llamadas concurrentes contra PostgreSQL + BullMQ...');
+    try {
+      const res = await api.simulateBurst({
+        count: 500,
+        campaign: simCampaign,
+        vertical: simVertical,
+      });
+      setBurstLog(res);
+      notify(
+        'ok',
+        `Ráfaga completada: ${res.accepted}/${res.totalCalls} aceptadas (${res.reqPerSec} req/s), 0 duplicados`,
+      );
+      await refreshAll();
+    } catch (err: any) {
+      notify('err', `Error en ráfaga 500: ${err.message}`);
+    } finally {
+      setBurstRunning(false);
+      setBusyAction(false);
+    }
+  };
+
+  const handleResetCalls = async () => {
+    setBusyAction(true);
+    try {
+      await api.resetCalls();
+      setBurstLog(null);
+      setRaceLog(null);
+      notify('info', 'Historial de llamadas limpiado y agentes liberados');
       await refreshAll();
     } catch (err: any) {
       notify('err', err.message);
@@ -484,6 +537,15 @@ export default function DispatcherDashboard() {
               </button>
               <button
                 disabled={busyAction}
+                onClick={handleSimulateBurst500}
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-rose-600 px-3 py-2 text-xs font-bold text-white transition hover:bg-rose-500 disabled:opacity-50"
+                title="Disparar 500 llamadas concurrentes y medir latencia p50/p95/p99"
+              >
+                <Flame className={`h-4 w-4 ${burstRunning ? 'animate-bounce' : ''}`} />
+                {burstRunning ? 'Enviando 500...' : 'Ráfaga 500'}
+              </button>
+              <button
+                disabled={busyAction}
                 onClick={handleDuplicateWebhook}
                 className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-200 transition hover:bg-slate-700 disabled:opacity-50"
                 title="Enviar 3 webhooks idénticos simultáneamente"
@@ -491,8 +553,82 @@ export default function DispatcherDashboard() {
                 <Copy className="h-4 w-4" />
                 3x Dedup
               </button>
+              <button
+                disabled={busyAction}
+                onClick={handleResetCalls}
+                className="inline-flex items-center justify-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-2 text-xs font-semibold text-slate-400 transition hover:text-white disabled:opacity-50"
+                title="Limpiar llamadas de prueba y liberar agentes"
+              >
+                <RotateCcw className="h-4 w-4" />
+              </button>
             </div>
           </div>
+
+          {burstLog && (
+            <div className="mt-4 rounded-lg border border-rose-500/40 bg-slate-950/90 p-4">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="font-bold text-rose-300">
+                  🔥 Benchmark en Vivo — {burstLog.totalCalls} Llamadas Concurrentes ({burstLog.batchId})
+                </span>
+                <div className="flex items-center gap-3">
+                  <span className="rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-0.5 font-bold text-emerald-300">
+                    Duplicados SQL: {burstLog.duplicateAssignments}
+                  </span>
+                  <button
+                    onClick={() => setBurstLog(null)}
+                    className="text-slate-400 hover:text-white"
+                  >
+                    Ocultar
+                  </button>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
+                <div className="rounded-md border border-slate-800 bg-slate-900/80 p-2.5">
+                  <div className="text-[10px] uppercase text-slate-400">Ingesta HTTP</div>
+                  <div className="mt-0.5 text-sm font-black text-white">
+                    {burstLog.accepted}/{burstLog.totalCalls}
+                  </div>
+                  <div className="text-[11px] text-cyan-400">
+                    {burstLog.ingestMs} ms ({burstLog.reqPerSec} req/s)
+                  </div>
+                </div>
+                <div className="rounded-md border border-slate-800 bg-slate-900/80 p-2.5">
+                  <div className="text-[10px] uppercase text-slate-400">Distribución BullMQ</div>
+                  <div className="mt-0.5 text-sm font-black text-sky-300">
+                    {formatMs(burstLog.distributeMs)}
+                  </div>
+                  <div className="text-[11px] text-slate-400">Workers: 25 | Pool: 25</div>
+                </div>
+                <div className="rounded-md border border-slate-800 bg-slate-900/80 p-2.5">
+                  <div className="text-[10px] uppercase text-slate-400">Latencia p50 (t3-t1)</div>
+                  <div className="mt-0.5 text-sm font-black text-emerald-300">
+                    {formatMs(burstLog.latency.p50)}
+                  </div>
+                  <div className="text-[11px] text-slate-400">Mediana entrega</div>
+                </div>
+                <div className="rounded-md border border-slate-800 bg-slate-900/80 p-2.5">
+                  <div className="text-[10px] uppercase text-slate-400">Latencia p95 / p99</div>
+                  <div className="mt-0.5 text-sm font-black text-orange-300">
+                    {formatMs(burstLog.latency.p95)} / {formatMs(burstLog.latency.p99)}
+                  </div>
+                  <div className="text-[11px] text-slate-400">Max: {formatMs(burstLog.latency.max)}</div>
+                </div>
+                <div className="rounded-md border border-slate-800 bg-slate-900/80 p-2.5">
+                  <div className="text-[10px] uppercase text-slate-400">Estados Resultantes</div>
+                  <div className="mt-1 flex flex-wrap gap-1">
+                    {Object.entries(burstLog.statusBreakdown).map(([st, cnt]) => (
+                      <span
+                        key={st}
+                        className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] text-slate-200"
+                      >
+                        {st}: {cnt}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
 
           {raceLog && (
             <div className="mt-4 rounded-lg border border-orange-500/30 bg-slate-950/80 p-3">

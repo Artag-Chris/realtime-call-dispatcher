@@ -7,6 +7,7 @@ import {
   OnModuleInit,
   Logger,
 } from '@nestjs/common';
+import { Pool } from 'pg';
 import {
   AGENT_REPOSITORY_PORT,
   AgentRepositoryPort,
@@ -26,6 +27,7 @@ import { BullMqCallQueue } from '../infrastructure/queue/bullmq-call.queue';
 import { DispatcherGateway } from '../infrastructure/realtime/dispatcher.gateway';
 import { SimulatorTelephonyAdapter } from '../infrastructure/telephony/simulator-telephony.adapter';
 import { TwilioTelephonyAdapter } from '../infrastructure/telephony/twilio-telephony.adapter';
+import { PG_POOL } from '../infrastructure/repositories/postgres-call.repository';
 import { MetricsService } from './metrics.service';
 
 @Injectable()
@@ -45,6 +47,7 @@ export class CallDispatcherService implements OnModuleInit {
     @Inject(BullMqCallQueue) private readonly bullQueue: BullMqCallQueue,
     @Inject(DispatcherGateway) private readonly gateway: DispatcherGateway,
     @Inject(MetricsService) private readonly metricsService: MetricsService,
+    @Inject(PG_POOL) private readonly pool: Pool,
   ) {}
 
   onModuleInit(): void {
@@ -593,5 +596,121 @@ export class CallDispatcherService implements OnModuleInit {
       metrics: computeCallLatencyMetrics(call),
       events,
     };
+  }
+
+  async simulateBurst(options: {
+    count?: number;
+    campaign?: string;
+    vertical?: string;
+  }) {
+    const count = Math.min(Math.max(Number(options.count || 500), 10), 500);
+    const campaign = options.campaign || 'medicare-q4';
+    const vertical = options.vertical || 'medicare';
+    const batchId = `burst-${Date.now()}`;
+
+    const tStart = Date.now();
+    const results = await Promise.all(
+      Array.from({ length: count }, (_, i) =>
+        this.ingestWebhook(
+          'simulator',
+          {
+            externalCallId: `${batchId}-${String(i + 1).padStart(4, '0')}`,
+            callerNumber: `+1512555${String(1000 + i).slice(-4)}`,
+            campaign,
+            vertical,
+            providerDelayMs: 20,
+          },
+          {},
+          'http://localhost/api/webhooks/simulator',
+        ),
+      ),
+    );
+    const ingestMs = Math.max(1, Date.now() - tStart);
+    const accepted = results.filter((r) => !r.deduplicated).length;
+
+    const waitStart = Date.now();
+    while (Date.now() - waitStart < 25_000) {
+      const pendingRes = await this.pool.query(
+        `SELECT COUNT(*)::int AS cnt FROM calls WHERE external_call_id LIKE $1 AND status = 'RECEIVED'`,
+        [`${batchId}-%`],
+      );
+      if (pendingRes.rows[0].cnt === 0) break;
+      await new Promise((r) => setTimeout(r, 40));
+    }
+    const distributeMs = Date.now() - tStart;
+
+    const [statusRes, dupRes, latencyRes] = await Promise.all([
+      this.pool.query(
+        `SELECT status, COUNT(*)::int AS cnt FROM calls WHERE external_call_id LIKE $1 GROUP BY status ORDER BY status`,
+        [`${batchId}-%`],
+      ),
+      this.pool.query(
+        `SELECT COUNT(*)::int AS dup_assignments
+         FROM (
+           SELECT ce.call_id
+           FROM call_events ce
+           JOIN calls c ON c.id = ce.call_id
+           WHERE c.external_call_id LIKE $1 AND ce.event_type = 'CALL_ASSIGNED'
+           GROUP BY ce.call_id
+           HAVING COUNT(*) > 1
+         ) t`,
+        [`${batchId}-%`],
+      ),
+      this.pool.query(
+        `SELECT (t3_broadcast_ms - t1_received_ms) AS dist_ms
+         FROM calls
+         WHERE external_call_id LIKE $1 AND t3_broadcast_ms IS NOT NULL`,
+        [`${batchId}-%`],
+      ),
+    ]);
+
+    const sorted = latencyRes.rows
+      .map((r) => Number(r.dist_ms))
+      .filter((n) => Number.isFinite(n) && n >= 0)
+      .sort((a, b) => a - b);
+
+    const pct = (p: number) => {
+      if (sorted.length === 0) return null;
+      const idx = Math.min(sorted.length - 1, Math.ceil((p / 100) * sorted.length) - 1);
+      return Math.round(sorted[idx] * 10) / 10;
+    };
+
+    const statusBreakdown: Record<string, number> = {};
+    for (const row of statusRes.rows) {
+      statusBreakdown[row.status] = Number(row.cnt);
+    }
+
+    this.broadcastMetrics();
+
+    return {
+      batchId,
+      totalCalls: count,
+      accepted,
+      ingestMs,
+      reqPerSec: Math.round((count / ingestMs) * 1000),
+      distributeMs,
+      duplicateAssignments: Number(dupRes.rows[0]?.dup_assignments || 0),
+      statusBreakdown,
+      latency: {
+        p50: pct(50),
+        p95: pct(95),
+        p99: pct(99),
+        max: sorted.length > 0 ? sorted[sorted.length - 1] : null,
+      },
+    };
+  }
+
+  async resetDemoCalls() {
+    await this.pool.query('TRUNCATE TABLE call_events, webhook_events, calls RESTART IDENTITY CASCADE');
+    await this.pool.query(
+      `UPDATE agents
+       SET received_calls = 0,
+           accepted_calls = 0,
+           rejected_calls = 0,
+           status = CASE WHEN status = 'BUSY' THEN 'AVAILABLE' ELSE status END,
+           updated_at = NOW()`,
+    );
+    this.broadcastMetrics();
+    return { ok: true };
   }
 }

@@ -160,4 +160,20 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ agentIds }),
     }),
+  simulateBurst: (body: { count?: number; campaign: string; vertical: string }) =>
+    request<{
+      batchId: string;
+      totalCalls: number;
+      accepted: number;
+      ingestMs: number;
+      reqPerSec: number;
+      distributeMs: number;
+      duplicateAssignments: number;
+      statusBreakdown: Record<string, number>;
+      latency: { p50: number | null; p95: number | null; p99: number | null; max: number | null };
+    }>('/api/calls/simulate-burst', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  resetCalls: () => request<{ ok: boolean }>('/api/calls/reset', { method: 'POST' }),
 };

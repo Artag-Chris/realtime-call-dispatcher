@@ -20,6 +20,18 @@ export class CallsController {
     return this.dispatcher.listCalls(parsed);
   }
 
+  @Post('simulate-burst')
+  async simulateBurst(
+    @Body() body: { count?: number; campaign?: string; vertical?: string },
+  ) {
+    return this.dispatcher.simulateBurst(body ?? {});
+  }
+
+  @Post('reset')
+  async resetCalls() {
+    return this.dispatcher.resetDemoCalls();
+  }
+
   @Get(':id')
   async findOne(@Param('id') id: string) {
     return this.dispatcher.getCallDetails(id);
