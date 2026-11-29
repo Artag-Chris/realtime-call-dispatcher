@@ -9,7 +9,9 @@ export interface DistributionJobHandlers {
   onQueueTimeout: (callId: string) => Promise<void>;
 }
 
-const QUEUE_NAME = 'call-distribution';
+function getQueueName(): string {
+  return process.env.BULLMQ_QUEUE_NAME || 'call-distribution';
+}
 
 @Injectable()
 export class BullMqCallQueue implements QueuePort, OnModuleDestroy {
@@ -17,6 +19,7 @@ export class BullMqCallQueue implements QueuePort, OnModuleDestroy {
   private readonly connection: IORedis;
   private readonly workerConnection: IORedis;
   private readonly queue: Queue;
+  private readonly queueName: string;
   private worker: Worker | null = null;
 
   constructor() {
@@ -26,9 +29,10 @@ export class BullMqCallQueue implements QueuePort, OnModuleDestroy {
       maxRetriesPerRequest: null,
     };
 
+    this.queueName = getQueueName();
     this.connection = new IORedis(redisOptions);
     this.workerConnection = new IORedis(redisOptions);
-    this.queue = new Queue(QUEUE_NAME, {
+    this.queue = new Queue(this.queueName, {
       connection: this.connection,
       defaultJobOptions: {
         removeOnComplete: 500,
@@ -42,7 +46,7 @@ export class BullMqCallQueue implements QueuePort, OnModuleDestroy {
     const concurrency = Number(process.env.BULLMQ_CONCURRENCY || 25);
 
     this.worker = new Worker(
-      QUEUE_NAME,
+      this.queueName,
       async (job: Job<{ callId: string }>) => {
         const { callId } = job.data;
         if (job.name === 'distribute') {
@@ -63,7 +67,7 @@ export class BullMqCallQueue implements QueuePort, OnModuleDestroy {
       this.logger.error(`BullMQ job ${job?.id} (${job?.name}) failed: ${err.message}`);
     });
 
-    this.logger.log(`BullMQ worker started on "${QUEUE_NAME}" with concurrency=${concurrency}`);
+    this.logger.log(`BullMQ worker started on "${this.queueName}" with concurrency=${concurrency}`);
   }
 
   async enqueueDistribution(callId: string, attemptKey?: string): Promise<void> {

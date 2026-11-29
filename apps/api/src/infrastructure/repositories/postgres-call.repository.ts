@@ -266,12 +266,39 @@ export class PostgresCallRepository implements CallRepositoryPort {
       );
 
       if (callUpdate.rowCount === 0) {
-        const existsRes = await client.query('SELECT id FROM calls WHERE id = $1', [callId]);
+        const existingRes = await client.query(
+          `SELECT c.*, a.name AS assigned_agent_name
+           FROM calls c
+           LEFT JOIN agents a ON a.id = c.assigned_agent_id
+           WHERE c.id = $1`,
+          [callId],
+        );
+
+        if (existingRes.rowCount === 0) {
+          await client.query('ROLLBACK');
+          return { claimed: false, reason: 'NOT_FOUND' };
+        }
+
+        const existingCall = mapCallRow(existingRes.rows[0]);
+        // Natural Idempotency: if the SAME winning agent retries accept (e.g. network timeout/double-click),
+        // return success without double-incrementing counters or returning a false 409 Conflict.
+        if (
+          (existingCall.status === CallStatus.ASSIGNED ||
+            existingCall.status === CallStatus.IN_PROGRESS) &&
+          existingCall.assignedAgentId === agentId
+        ) {
+          const agentRes = await client.query('SELECT * FROM agents WHERE id = $1', [agentId]);
+          await client.query('ROLLBACK');
+          return {
+            claimed: true,
+            idempotentReplay: true,
+            call: existingCall,
+            agent: agentRes.rows[0] ? mapAgentRow(agentRes.rows[0]) : undefined,
+          };
+        }
+
         await client.query('ROLLBACK');
-        return {
-          claimed: false,
-          reason: existsRes.rowCount === 0 ? 'NOT_FOUND' : 'ALREADY_CLAIMED',
-        };
+        return { claimed: false, reason: 'ALREADY_CLAIMED' };
       }
 
       const agentUpdate = await client.query(

@@ -7,6 +7,8 @@ import { io as ioClient, Socket } from 'socket.io-client';
 import { AppModule } from '../../src/app.module';
 import { PG_POOL } from '../../src/infrastructure/repositories/postgres-call.repository';
 import { TwilioTelephonyAdapter } from '../../src/infrastructure/telephony/twilio-telephony.adapter';
+import { GlobalExceptionFilter } from '../../src/presentation/global-exception.filter';
+import { CallDispatcherService } from '../../src/application/call-dispatcher.service';
 
 async function waitFor<T>(
   fn: () => Promise<T | null | undefined | false>,
@@ -28,11 +30,13 @@ describe('Real-Time Call Dispatcher — Integration & Concurrency Suite', () => 
   let baseUrl: string;
 
   beforeAll(async () => {
+    process.env.BULLMQ_QUEUE_NAME = `call-distribution-test-${Date.now()}`;
     process.env.RING_TIMEOUT_MS = '3000';
     process.env.QUEUE_TIMEOUT_MS = '1200';
     process.env.TWILIO_AUTH_TOKEN = 'test_twilio_secret_token';
 
     app = await NestFactory.create(AppModule, { logger: false });
+    app.useGlobalFilters(new GlobalExceptionFilter());
     await app.listen(0);
     const address = app.getHttpServer().address();
     const port = typeof address === 'string' ? 3001 : address.port;
@@ -361,5 +365,97 @@ describe('Real-Time Call Dispatcher — Integration & Concurrency Suite', () => 
     const body = (await okRes.json()) as any;
     expect(body.call.provider).toBe('twilio');
     expect(body.call.externalCallId).toBe('CA9876543210abcdef');
+  });
+
+  it('End-to-end Idempotency: retrying accept/bridge/complete by same winning agent never double-counts or throws 409', async () => {
+    const a1 = await createAgent(1);
+    const a2 = await createAgent(2);
+
+    const res = await ingestSimulatedCall({ externalCallId: 'idemp-lifecycle-001' });
+    const { call } = (await res.json()) as any;
+
+    await waitFor(async () => {
+      const c = (await (await fetch(`${baseUrl}/api/calls/${call.id}`)).json()) as any;
+      return c.status === 'DISTRIBUTING' ? c : null;
+    });
+
+    // First accept wins
+    const firstAccept = await fetch(`${baseUrl}/api/calls/${call.id}/accept`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ agentId: a1.id }),
+    });
+    expect(firstAccept.status).toBe(201);
+    const firstBody = (await firstAccept.json()) as any;
+    expect(firstBody.idempotentReplay).toBe(false);
+
+    // Same winning agent retries accept -> idempotent replay, accepted_calls stays 1!
+    const retryAccept = await fetch(`${baseUrl}/api/calls/${call.id}/accept`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ agentId: a1.id }),
+    });
+    expect(retryAccept.status).toBe(201);
+    const retryBody = (await retryAccept.json()) as any;
+    expect(retryBody.idempotentReplay).toBe(true);
+
+    // Different agent trying to accept still gets 409 Conflict
+    const otherAccept = await fetch(`${baseUrl}/api/calls/${call.id}/accept`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ agentId: a2.id }),
+    });
+    expect(otherAccept.status).toBe(409);
+
+    // Bridge twice -> second is idempotent replay
+    const b1 = await (await fetch(`${baseUrl}/api/calls/${call.id}/bridge`, { method: 'POST' })).json() as any;
+    const b2 = await (await fetch(`${baseUrl}/api/calls/${call.id}/bridge`, { method: 'POST' })).json() as any;
+    expect(b1.idempotentReplay).toBe(false);
+    expect(b2.idempotentReplay).toBe(true);
+
+    // Complete twice -> second is idempotent replay
+    const c1 = await (await fetch(`${baseUrl}/api/calls/${call.id}/complete`, { method: 'POST' })).json() as any;
+    const c2 = await (await fetch(`${baseUrl}/api/calls/${call.id}/complete`, { method: 'POST' })).json() as any;
+    expect(c1.idempotentReplay).toBe(false);
+    expect(c2.idempotentReplay).toBe(true);
+
+    // Verify accepted_calls is still strictly 1
+    const agentAfter = (await (await fetch(`${baseUrl}/api/agents/${a1.id}`)).json()) as any;
+    expect(agentAfter.acceptedCalls).toBe(1);
+    expect(agentAfter.status).toBe('AVAILABLE');
+  });
+
+  it('Stale heartbeat sweep automatically marks silent-disconnect agents OFFLINE', async () => {
+    const a1 = await createAgent(1);
+    // Simulate agent heartbeat expired 60 seconds ago
+    await pool.query(
+      `UPDATE agents SET last_heartbeat_at = NOW() - INTERVAL '60 seconds' WHERE id = $1`,
+      [a1.id],
+    );
+
+    const dispatcher = app.get(CallDispatcherService);
+    const recovered = await dispatcher.sweepStaleAgents(15_000);
+    expect(recovered).toContain(a1.id);
+
+    const agentAfter = (await (await fetch(`${baseUrl}/api/agents/${a1.id}`)).json()) as any;
+    expect(agentAfter.status).toBe('OFFLINE');
+  });
+
+  it('GlobalExceptionFilter returns 400 on malformed UUID and 409 on duplicate agent email', async () => {
+    const badUuid = await fetch(`${baseUrl}/api/calls/not-a-valid-uuid`);
+    expect(badUuid.status).toBe(400);
+
+    await createAgent(1, { email: 'unique@dispatcher.test' });
+    const dupAgent = await fetch(`${baseUrl}/api/agents`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Duplicate',
+        email: 'unique@dispatcher.test',
+        campaigns: ['medicare-q4'],
+        verticals: ['medicare'],
+      }),
+    });
+    expect(dupAgent.status).toBe(409);
   });
 });

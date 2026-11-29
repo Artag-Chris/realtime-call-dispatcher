@@ -4,6 +4,7 @@ import * as path from 'path';
 import { NestFactory } from '@nestjs/core';
 import { Logger } from '@nestjs/common';
 import { AppModule } from './app.module';
+import { GlobalExceptionFilter } from './presentation/global-exception.filter';
 
 dotenv.config({ path: path.resolve(process.cwd(), '../../.env') });
 dotenv.config();
@@ -12,6 +13,7 @@ async function bootstrap() {
   const logger = new Logger('Bootstrap');
   const app = await NestFactory.create(AppModule);
 
+  app.useGlobalFilters(new GlobalExceptionFilter());
   app.enableCors({
     origin: process.env.CORS_ORIGIN || '*',
     credentials: true,

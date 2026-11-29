@@ -62,7 +62,26 @@ export class CallDispatcherService implements OnModuleInit {
         await this.handleAgentDisconnected(agentId);
       },
       onHeartbeat: (agentId) => this.agentRepo.touchHeartbeat(agentId),
+      onSweepStaleAgents:
+        process.env.ENABLE_HEARTBEAT_SWEEP === 'true'
+          ? async () => {
+              await this.sweepStaleAgents();
+            }
+          : undefined,
     });
+  }
+
+  async sweepStaleAgents(ttlMs?: number): Promise<string[]> {
+    const effectiveTtl = ttlMs ?? Number(process.env.HEARTBEAT_TTL_MS || 15000);
+    const cutoff = new Date(Date.now() - effectiveTtl);
+    const staleAgents = await this.agentRepo.findStaleAvailableAgents(cutoff);
+
+    const recoveredIds: string[] = [];
+    for (const agent of staleAgents) {
+      await this.handleAgentDisconnected(agent.id);
+      recoveredIds.push(agent.id);
+    }
+    return recoveredIds;
   }
 
   private getAdapter(provider: 'simulator' | 'twilio'): TelephonyPort {
@@ -187,11 +206,14 @@ export class CallDispatcherService implements OnModuleInit {
     void this.broadcastMetrics();
   }
 
-  async claimCall(callId: string, agentId: string): Promise<{ call: Call; agentId: string }> {
+  async claimCall(
+    callId: string,
+    agentId: string,
+  ): Promise<{ call: Call; agentId: string; idempotentReplay: boolean }> {
     const t4AcceptReceivedMs = Date.now();
     const result = await this.callRepo.atomicClaimCall(callId, agentId, t4AcceptReceivedMs);
 
-    if (!result.claimed || !result.call || !result.agent) {
+    if (!result.claimed || !result.call) {
       if (result.reason === 'NOT_FOUND') {
         throw new NotFoundException(`Call ${callId} not found`);
       }
@@ -199,6 +221,11 @@ export class CallDispatcherService implements OnModuleInit {
         throw new ConflictException(`Agent ${agentId} is not AVAILABLE`);
       }
       throw new ConflictException(`Call ${callId} was already claimed by another agent`);
+    }
+
+    // Idempotent replay: same winning agent retried accept — do NOT re-bridge or double-bill telephony!
+    if (result.idempotentReplay) {
+      return { call: result.call, agentId, idempotentReplay: true };
     }
 
     const { call, agent } = result;
@@ -219,13 +246,21 @@ export class CallDispatcherService implements OnModuleInit {
     await adapter.bridgeCallToAgent(call.id, call.externalCallId, agentId);
 
     this.realtime.emitCallUpdated(call);
-    this.realtime.emitAgentUpdated(agent);
-    void this.broadcastMetrics();
+    if (agent) {
+      this.realtime.emitAgentUpdated(agent);
+    }
+    this.broadcastMetrics();
 
-    return { call, agentId };
+    return { call, agentId, idempotentReplay: false };
   }
 
-  async bridgeCall(callId: string): Promise<Call> {
+  async bridgeCall(callId: string): Promise<Call & { idempotentReplay?: boolean }> {
+    const existing = await this.callRepo.findById(callId);
+    if (!existing) throw new NotFoundException(`Call ${callId} not found`);
+    if (existing.status === CallStatus.IN_PROGRESS) {
+      return { ...existing, idempotentReplay: true };
+    }
+
     const now = Date.now();
     const updated = await this.callRepo.markInProgress(callId, now);
     if (!updated) {
@@ -240,8 +275,8 @@ export class CallDispatcherService implements OnModuleInit {
       timestampMs: now,
     });
     this.realtime.emitCallUpdated(updated);
-    void this.broadcastMetrics();
-    return updated;
+    this.broadcastMetrics();
+    return { ...updated, idempotentReplay: false };
   }
 
   async rejectCall(callId: string, agentId: string): Promise<Call> {
@@ -291,9 +326,12 @@ export class CallDispatcherService implements OnModuleInit {
     return updated;
   }
 
-  async completeCall(callId: string): Promise<Call> {
+  async completeCall(callId: string): Promise<Call & { idempotentReplay?: boolean }> {
     const existing = await this.callRepo.findById(callId);
     if (!existing) throw new NotFoundException(`Call ${callId} not found`);
+    if (existing.status === CallStatus.COMPLETED) {
+      return { ...existing, idempotentReplay: true };
+    }
 
     const now = Date.now();
     const completed = await this.callRepo.transitionToTerminal(
@@ -328,13 +366,16 @@ export class CallDispatcherService implements OnModuleInit {
     }
 
     this.realtime.emitCallUpdated(completed);
-    void this.broadcastMetrics();
-    return completed;
+    this.broadcastMetrics();
+    return { ...completed, idempotentReplay: false };
   }
 
-  async hangupCall(callId: string): Promise<Call> {
+  async hangupCall(callId: string): Promise<Call & { idempotentReplay?: boolean }> {
     const existing = await this.callRepo.findById(callId);
     if (!existing) throw new NotFoundException(`Call ${callId} not found`);
+    if (existing.status === CallStatus.HUNG_UP) {
+      return { ...existing, idempotentReplay: true };
+    }
 
     const now = Date.now();
     const hungUp = await this.callRepo.transitionToTerminal(

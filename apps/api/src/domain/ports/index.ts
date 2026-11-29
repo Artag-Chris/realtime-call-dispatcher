@@ -38,6 +38,7 @@ export interface CreateCallIfNotExistsResult {
 
 export interface AtomicClaimResult {
   claimed: boolean;
+  idempotentReplay?: boolean;
   reason?: 'ALREADY_CLAIMED' | 'AGENT_NOT_AVAILABLE' | 'NOT_FOUND';
   call?: Call;
   agent?: Agent;

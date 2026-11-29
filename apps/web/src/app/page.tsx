@@ -106,6 +106,7 @@ export default function DispatcherDashboard() {
   const [simVertical, setSimVertical] = useState('medicare');
   const [simCaller, setSimCaller] = useState('+15125550199');
   const [busyAction, setBusyAction] = useState(false);
+  const [inFlightCalls, setInFlightCalls] = useState<Set<string>>(new Set());
 
   // New agent form
   const [showNewAgent, setShowNewAgent] = useState(false);
@@ -305,6 +306,8 @@ export default function DispatcherDashboard() {
   };
 
   const handleAccept = async (callId: string, agentId: string) => {
+    if (inFlightCalls.has(callId)) return;
+    setInFlightCalls((prev) => new Set(prev).add(callId));
     try {
       await api.acceptCall(callId, agentId);
       notify('ok', 'Llamada reclamada atómicamente (200 OK)');
@@ -312,16 +315,30 @@ export default function DispatcherDashboard() {
     } catch (err: any) {
       notify('err', `409 Conflict: ${err.message}`);
       await refreshAll();
+    } finally {
+      setInFlightCalls((prev) => {
+        const next = new Set(prev);
+        next.delete(callId);
+        return next;
+      });
     }
   };
 
   const handleReject = async (callId: string, agentId: string) => {
+    if (inFlightCalls.has(callId)) return;
+    setInFlightCalls((prev) => new Set(prev).add(callId));
     try {
       await api.rejectCall(callId, agentId);
       notify('info', 'Llamada rechazada por el agente');
       await refreshAll();
     } catch (err: any) {
       notify('err', err.message);
+    } finally {
+      setInFlightCalls((prev) => {
+        const next = new Set(prev);
+        next.delete(callId);
+        return next;
+      });
     }
   };
 
@@ -819,14 +836,16 @@ export default function DispatcherDashboard() {
                             </div>
                             <div className="mt-2 flex gap-2">
                               <button
+                                disabled={inFlightCalls.has(call.id)}
                                 onClick={() => handleAccept(call.id, agent.id)}
-                                className="flex-1 rounded bg-emerald-600 py-1.5 text-xs font-bold text-white hover:bg-emerald-500"
+                                className="flex-1 rounded bg-emerald-600 py-1.5 text-xs font-bold text-white hover:bg-emerald-500 disabled:opacity-50"
                               >
-                                Aceptar
+                                {inFlightCalls.has(call.id) ? 'Procesando...' : 'Aceptar'}
                               </button>
                               <button
+                                disabled={inFlightCalls.has(call.id)}
                                 onClick={() => handleReject(call.id, agent.id)}
-                                className="flex-1 rounded bg-rose-600/80 py-1.5 text-xs font-bold text-white hover:bg-rose-500"
+                                className="flex-1 rounded bg-rose-600/80 py-1.5 text-xs font-bold text-white hover:bg-rose-500 disabled:opacity-50"
                               >
                                 Rechazar
                               </button>
