@@ -818,10 +818,10 @@ export default function DispatcherDashboard() {
                       </div>
                     </div>
 
-                    {/* Live incoming calls ringing this agent */}
+                    {/* Live incoming calls ringing this agent (capped at 3 visible for burst readability) */}
                     {ringingCalls.length > 0 && (
                       <div className="mt-3 space-y-2">
-                        {ringingCalls.map((call) => (
+                        {ringingCalls.slice(0, 3).map((call) => (
                           <div
                             key={call.id}
                             className="rounded-lg border border-sky-500/50 bg-sky-950/50 p-2.5"
@@ -852,6 +852,11 @@ export default function DispatcherDashboard() {
                             </div>
                           </div>
                         ))}
+                        {ringingCalls.length > 3 && (
+                          <div className="rounded-md border border-sky-500/30 bg-sky-950/30 px-2.5 py-1.5 text-center text-[11px] font-semibold text-sky-300">
+                            + {ringingCalls.length - 3} llamadas más timbrando simultáneamente
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>
