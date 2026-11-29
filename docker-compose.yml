@@ -12,6 +12,8 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./apps/api/sql/001_init.sql:/docker-entrypoint-initdb.d/001_init.sql:ro
+    networks:
+      - dispatcher-net
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-dispatcher} -d ${POSTGRES_DB:-call_dispatcher}"]
       interval: 5s
@@ -27,11 +29,77 @@ services:
       - "${REDIS_PORT:-6379}:6379"
     volumes:
       - redis_data:/data
+    networks:
+      - dispatcher-net
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
       timeout: 5s
       retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    container_name: call-dispatcher-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      API_PORT: 3001
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3000}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-dispatcher}:${POSTGRES_PASSWORD:-dispatcher_secret}@postgres:5432/${POSTGRES_DB:-call_dispatcher}
+      DB_POOL_MAX: ${DB_POOL_MAX:-25}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      BULLMQ_CONCURRENCY: ${BULLMQ_CONCURRENCY:-25}
+      RING_TIMEOUT_MS: ${RING_TIMEOUT_MS:-25000}
+      QUEUE_TIMEOUT_MS: ${QUEUE_TIMEOUT_MS:-20000}
+      HEARTBEAT_INTERVAL_MS: ${HEARTBEAT_INTERVAL_MS:-5000}
+      HEARTBEAT_TTL_MS: ${HEARTBEAT_TTL_MS:-15000}
+      TELEPHONY_PROVIDER: ${TELEPHONY_PROVIDER:-simulator}
+      TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-replace_with_twilio_auth_token_in_production}
+      TWILIO_WEBHOOK_URL: ${TWILIO_WEBHOOK_URL:-http://localhost:3001/api/webhooks/twilio}
+    ports:
+      - "${API_PORT:-3001}:3001"
+    networks:
+      - dispatcher-net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3001/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:3001}
+        NEXT_PUBLIC_WS_URL: ${NEXT_PUBLIC_WS_URL:-http://localhost:3001}
+    container_name: call-dispatcher-web
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:3001}
+      NEXT_PUBLIC_WS_URL: ${NEXT_PUBLIC_WS_URL:-http://localhost:3001}
+    ports:
+      - "${WEB_PORT:-3000}:3000"
+    networks:
+      - dispatcher-net
+
+networks:
+  dispatcher-net:
+    name: call-dispatcher-net
+    driver: bridge
 
 volumes:
   postgres_data:

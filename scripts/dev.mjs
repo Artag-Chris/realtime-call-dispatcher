@@ -45,7 +45,7 @@ async function main() {
     runSync('docker', ['compose', 'down', '-v'], 'Recreating Docker volumes (down -v)');
   }
 
-  runSync('docker', ['compose', 'up', '-d'], 'Starting PostgreSQL 16 & Redis 7');
+  runSync('docker', ['compose', 'up', '-d', 'postgres', 'redis'], 'Starting PostgreSQL 16 & Redis 7');
 
   console.log('[dispatcher] Waiting for PostgreSQL (5432) and Redis (6379)...');
   await waitForPort('127.0.0.1', 5432, 30000);

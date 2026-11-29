@@ -7,9 +7,13 @@
     "apps/*"
   ],
   "scripts": {
+    "docker:up": "docker compose up --build -d",
+    "docker:down": "docker compose down -v",
+    "docker:recreate": "docker compose down -v && docker compose up --build -d",
+    "docker:logs": "docker compose logs -f",
     "dev": "node scripts/dev.mjs",
     "dev:recreate": "node scripts/dev.mjs --recreate",
-    "infra:up": "docker compose up -d",
+    "infra:up": "docker compose up -d postgres redis",
     "infra:down": "docker compose down -v",
     "db:migrate": "npm --workspace=apps/api run db:migrate",
     "db:seed": "npm --workspace=apps/api run db:seed",

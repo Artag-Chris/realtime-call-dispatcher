@@ -59,21 +59,20 @@ cd realtime-call-dispatcher
 cp .env.example .env
 ```
 
-### 2. Levantar todo con un solo comando (Postgres + Redis + Migraciones + Seed + API + Frontend)
+### 2. Levantar TODO en Docker con un solo comando (Recomendado — misma red Docker `call-dispatcher-net`)
+Levanta **PostgreSQL 16 + Redis 7 + Migraciones + Seed + Backend API + Frontend Next.js** en contenedores conectados en la misma red sin tener que entrar a ninguna subcarpeta:
 ```bash
-npm install
-npm run dev
+docker compose up --build -d
+# (o con npm: npm run docker:up)
 ```
-> Para recrear desde cero los volúmenes de Docker antes de iniciar:
-> ```bash
-> npm run dev:recreate
-> ```
+> Para recrear todo desde cero limpiando volúmenes: `npm run docker:recreate`  
+> Para detener todo: `npm run docker:down`
 
 Una vez iniciado:
 - **Dashboard & Consola de Agentes (Next.js):** `http://localhost:3000`
 - **API REST & WebSocket (NestJS):** `http://localhost:3001` (Healthcheck: `http://localhost:3001/health`)
 
-*(Opcional: también puedes levantar cada capa por separado con `npm run infra:up`, `npm run db:migrate`, `npm run db:seed`, `npm run dev:api` y `npm run dev:web`.)*
+*(Opcional — modo desarrollo local con hot-reload fuera de Docker: `npm install && npm run dev`.)*
 
 ---
 
