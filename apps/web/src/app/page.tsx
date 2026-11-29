@@ -19,6 +19,8 @@ import {
   Copy,
   Flame,
   RotateCcw,
+  Search,
+  X,
 } from 'lucide-react';
 import {
   api,
@@ -107,6 +109,8 @@ export default function DispatcherDashboard() {
   const [simCaller, setSimCaller] = useState('+15125550199');
   const [busyAction, setBusyAction] = useState(false);
   const [inFlightCalls, setInFlightCalls] = useState<Set<string>>(new Set());
+  const [ringingModalAgentId, setRingingModalAgentId] = useState<string | null>(null);
+  const [ringingSearch, setRingingSearch] = useState('');
 
   // New agent form
   const [showNewAgent, setShowNewAgent] = useState(false);
@@ -310,6 +314,7 @@ export default function DispatcherDashboard() {
     setInFlightCalls((prev) => new Set(prev).add(callId));
     try {
       await api.acceptCall(callId, agentId);
+      setRingingModalAgentId((curr) => (curr === agentId ? null : curr));
       notify('ok', 'Llamada reclamada atómicamente (200 OK)');
       await refreshAll();
     } catch (err: any) {
@@ -853,9 +858,16 @@ export default function DispatcherDashboard() {
                           </div>
                         ))}
                         {ringingCalls.length > 3 && (
-                          <div className="rounded-md border border-sky-500/30 bg-sky-950/30 px-2.5 py-1.5 text-center text-[11px] font-semibold text-sky-300">
-                            + {ringingCalls.length - 3} llamadas más timbrando simultáneamente
-                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setRingingSearch('');
+                              setRingingModalAgentId(agent.id);
+                            }}
+                            className="w-full rounded-md border border-sky-500/40 bg-sky-950/40 px-2.5 py-2 text-center text-[11px] font-bold text-sky-300 transition hover:border-sky-400 hover:bg-sky-900/50 hover:text-white"
+                          >
+                            + {ringingCalls.length - 3} llamadas más timbrando simultáneamente (ver / buscar)
+                          </button>
                         )}
                       </div>
                     )}
@@ -1009,6 +1021,148 @@ export default function DispatcherDashboard() {
           </div>
         </section>
       </main>
+
+      {/* Searchable Popout Modal for All Ringing Calls of an Agent */}
+      {ringingModalAgentId && (() => {
+        const modalAgent = agents.find((a) => a.id === ringingModalAgentId);
+        if (!modalAgent) return null;
+
+        const allModalRinging = calls.filter(
+          (c) =>
+            c.status === 'DISTRIBUTING' &&
+            c.notifiedAgentIds.includes(modalAgent.id) &&
+            !c.rejectedAgentIds.includes(modalAgent.id),
+        );
+
+        const q = ringingSearch.trim().toLowerCase();
+        const filtered = q
+          ? allModalRinging.filter(
+              (c) =>
+                c.callerNumber.toLowerCase().includes(q) ||
+                c.externalCallId.toLowerCase().includes(q) ||
+                c.campaign.toLowerCase().includes(q) ||
+                c.vertical.toLowerCase().includes(q),
+            )
+          : allModalRinging;
+
+        return (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm"
+            onClick={() => setRingingModalAgentId(null)}
+          >
+            <div
+              className="flex max-h-[85vh] w-full max-w-2xl flex-col rounded-2xl border border-slate-700 bg-slate-900 shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Modal Header */}
+              <div className="flex items-center justify-between border-b border-slate-800 px-5 py-4">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-base font-bold text-white">
+                      Llamadas timbrando — {modalAgent.name}
+                    </h3>
+                    <span className="rounded-full border border-sky-500/40 bg-sky-500/15 px-2.5 py-0.5 text-xs font-bold text-sky-300">
+                      {allModalRinging.length} activas
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-xs text-slate-400">
+                    Busca por número telefónico, Call ID, campaña o producto y acepta o rechaza directamente.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setRingingModalAgentId(null)}
+                  className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-800 hover:text-white"
+                  aria-label="Cerrar"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+
+              {/* Search Bar */}
+              <div className="border-b border-slate-800 px-5 py-3">
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <input
+                    autoFocus
+                    type="text"
+                    value={ringingSearch}
+                    onChange={(e) => setRingingSearch(e.target.value)}
+                    placeholder="Buscar número (+1512...), Call ID (burst-...), campaña o vertical..."
+                    className="w-full rounded-lg border border-slate-700 bg-slate-950 py-2 pl-9 pr-3 text-sm text-white placeholder-slate-500 focus:border-cyan-500 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              {/* Scrollable List */}
+              <div className="flex-1 space-y-2 overflow-y-auto px-5 py-4">
+                {filtered.length === 0 ? (
+                  <div className="py-10 text-center text-sm text-slate-500">
+                    {allModalRinging.length === 0
+                      ? 'Ya no hay llamadas timbrando para este agente.'
+                      : `No se encontraron llamadas que coincidan con "${ringingSearch}".`}
+                  </div>
+                ) : (
+                  filtered.map((call) => (
+                    <div
+                      key={call.id}
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-950/80 px-4 py-3 transition hover:border-sky-500/40"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-sky-300">📞 {call.callerNumber}</span>
+                          <span className="rounded bg-blue-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-blue-300">
+                            {call.campaign}
+                          </span>
+                          <span className="rounded bg-cyan-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-cyan-300">
+                            {call.vertical}
+                          </span>
+                        </div>
+                        <div className="mt-0.5 flex items-center gap-3 font-mono text-[11px] text-slate-400">
+                          <span>{call.externalCallId}</span>
+                          <span>• {new Date(call.t1ReceivedMs).toLocaleTimeString()}</span>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <button
+                          disabled={inFlightCalls.has(call.id)}
+                          onClick={() => handleAccept(call.id, modalAgent.id)}
+                          className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-emerald-500 disabled:opacity-50"
+                        >
+                          {inFlightCalls.has(call.id) ? '...' : 'Aceptar'}
+                        </button>
+                        <button
+                          disabled={inFlightCalls.has(call.id)}
+                          onClick={() => handleReject(call.id, modalAgent.id)}
+                          className="rounded-lg bg-rose-600/80 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-rose-500 disabled:opacity-50"
+                        >
+                          Rechazar
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              {/* Modal Footer */}
+              <div className="flex items-center justify-between border-t border-slate-800 px-5 py-3 text-xs text-slate-400">
+                <span>
+                  Mostrando <strong className="text-white">{filtered.length}</strong> de{' '}
+                  <strong className="text-white">{allModalRinging.length}</strong> llamadas
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setRingingModalAgentId(null)}
+                  className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 font-semibold text-slate-200 hover:bg-slate-700"
+                >
+                  Cerrar
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }
