@@ -90,14 +90,14 @@ npm run test:load-500
 
 ### Resultados Verificados
 
-**Suite automatizada (`npm test`):** `12/12` pruebas aprobadas en ~5.4s:
+**Suite automatizada (`npm test`):** `15/15` pruebas aprobadas en ~6.4s (aislada mediante cola BullMQ dedicada `BULLMQ_QUEUE_NAME`):
 - `GET /health` valida PostgreSQL y Redis.
 - **Escenario 1 (Carrera 10 agentes):** 10 `POST /api/calls/:id/accept` en `Promise.all` → exactamente **1 ganador (`201`)**, **9 rechazados (`409 Conflict`)**, perdedores notificados vía WebSocket (`call:cancelled`).
-- **Escenario 3 (Desconexión de agente):** caída antes de aceptar (la llamada sigue timbrando a otros) y caída justo tras aceptar antes de puenteo (reversión automática a `DISTRIBUTING`).
+- **Escenario 3 (Desconexión de agente):** caída antes de aceptar (la llamada sigue timbrando a otros), caída justo tras aceptar antes de puenteo (reversión automática a `DISTRIBUTING`) y **barrido de heartbeats expirados (`sweepStaleAgents`)** ante caídas silenciosas de red.
 - **Escenario 4 (Latencia `t0..t5`):** validación de orden monotónico `t0 <= t1 <= t2 <= t3 <= t4 <= t5`.
-- **Escenario 5 (Webhooks duplicados):** 5 envíos paralelos del mismo `externalCallId` → **1 llamada creada**, **4 deduplicadas**.
+- **Escenario 5 (Webhooks duplicados + Idempotencia End-to-End):** 5 envíos paralelos del mismo `externalCallId` → **1 llamada creada**, **4 deduplicadas**; además, reintentos de `accept`, `bridge`, `complete` y `hangup` por el mismo agente ganador retornan `idempotentReplay: true` sin duplicar contadores ni llamadas a telefonía.
 - **Escenario 6 (Sin agentes disponibles):** transición `QUEUED` → promoción automática al liberarse un agente, y `UNASSIGNED` al expirar el timeout.
-- **Adaptador Twilio:** rechazo `401` ante firma `X-Twilio-Signature` inválida y aceptación `202` ante firma HMAC-SHA1 válida.
+- **Adaptador Twilio & Validación de Errores:** rechazo `401` ante firma `X-Twilio-Signature` inválida, aceptación `202` ante firma HMAC-SHA1 válida, `400` en UUID malformados y `409` en correos duplicados (`GlobalExceptionFilter`).
 
 **Benchmark local 500 llamadas concurrentes (`npm run test:load-500`):**
 ```text
@@ -126,16 +126,17 @@ Además de los indicadores mínimos exigidos (llamadas entrantes, en distribuci�
 ## Implementado vs. Propuestas Futuras y Limitaciones Conocidas
 
 ### Implementado en este MVP
+- Stack 100% dockerizado en una misma red (`call-dispatcher-net`): PostgreSQL 16, Redis 7, API NestJS y Frontend Next.js con `docker compose up --build -d`.
 - Motor hexagonal completo (Dominio puro + FSM + `SimultaneousRingStrategy` + Puertos).
-- Concurrencia atómica SQL + idempotencia de webhooks + cola BullMQ acotada (`concurrency=25`, `pool=25`).
-- WebSockets en tiempo real (Socket.IO), heartbeats, recuperación de desconexión pre y post-aceptación.
+- Concurrencia atómica SQL + idempotencia end-to-end (webhooks + `accept/bridge/complete/hangup`) + cola BullMQ acotada (`concurrency=25`, `pool=25`).
+- WebSockets en tiempo real (Socket.IO), heartbeats, recuperación de desconexión pre/post-aceptación y barrido de heartbeats expirados (`sweepStaleAgents`).
 - `SimulatorTelephonyAdapter` + `TwilioTelephonyAdapter` (con validación HMAC-SHA1 real).
-- Dashboard Next.js interactivo con gestión de agentes, simulador de carrera de 3 agentes y tabla en vivo.
-- Suite automatizada (12 tests) + script de carga de 500 llamadas.
+- Dashboard Next.js interactivo con gestión de agentes, simulador de carrera de 3 agentes, botón en vivo **Ráfaga 500**, modal buscable de llamadas timbrando y tabla en vivo.
+- Suite automatizada (15 tests) + script de carga de 500 llamadas.
 
 ### Limitaciones Conocidas y Mejoras para Producción
 - **Instancia única de Socket.IO en local:** Para escalado horizontal multi-pod requiere habilitar `@socket.io/redis-adapter`.
-- **Sin autenticación/RBAC en el MVP:** Se omitió intencionalmente para priorizar concurrencia, consistencia y pruebas; en producción se añadiría JWT + roles (`ADMIN`, `SUPERVISOR`, `AGENT`).
+- **Sin autenticación/RBAC en el MVP:** Se omitió intencionalmente para priorizar concurrencia, consistencia y pruebas; en producción se añadiría JWT + roles (`ADMIN`, `SUPERVISOR`, `AGENT`) y un Banco de Llamadas Perdidas por agente.
 - **Puenteo SIP/WebRTC real:** `TwilioTelephonyAdapter.bridgeCallToAgent` documenta la llamada REST/TwiML sin contratar créditos telefónicos pagos.
 - **Pool compartido sin PgBouncer:** En producción se desplegaría PgBouncer en modo *transaction pooling* y workers BullMQ desacoplados del servidor HTTP.
 
@@ -143,8 +144,8 @@ Además de los indicadores mínimos exigidos (llamadas entrantes, en distribuci�
 
 ## Transparencia sobre Uso de Herramientas de IA
 
-Durante el desarrollo se utilizó **Antigravity (Gemini)** como copiloto de ingeniería para:
-- Acelerar el scaffolding del monorepo (NestJS, Docker Compose, Next.js y esquema SQL).
-- Generar casos de prueba iniciales y redactar documentación estructurada.
+Durante el desarrollo e investigación se utilizaron herramientas de IA de forma transparente y verificada:
+- **Gemini Deep Research:** Se utilizó de forma intensiva para investigar regulaciones vigentes de telecomunicaciones en EE. UU. (**TCPA / PEWC, A2P 10DLC, TSR Safe Harbor, listas DNC y restricciones anti-snowshoeing**) y contrastar hipótesis, tasas de respuesta, costos y tiempos reales de aprobación de carriers contra fuentes reales de la industria (*Hiya State of the Call 2026*, *First Orion*, *PLOS ONE*, *RumbleUp*, *MIT/HBR* y documentación oficial de *Twilio*).
+- **Antigravity (Gemini):** Se utilizó como copiloto de ingeniería para acelerar el *scaffolding* del monorepo (NestJS, Docker Compose multi-servicio, Next.js, esquema SQL y suite de pruebas) y estructurar la documentación técnica.
 
-Todas las decisiones de arquitectura (Arquitectura Hexagonal, bloqueo atómico SQL `WHERE status='DISTRIBUTING'`, ordenamiento determinista `ORDER BY id ASC FOR UPDATE` tras diagnosticar deadlocks `40P01` en la prueba real de 500 llamadas, *coalescing* de métricas y diseño estratégico del Reto 1) fueron validadas mediante pruebas ejecutadas localmente y están listas para sustentación técnica detallada.
+Todas las decisiones de arquitectura (Arquitectura Hexagonal, bloqueo atómico SQL `WHERE status='DISTRIBUTING'`, ordenamiento determinista `ORDER BY id ASC FOR UPDATE` tras diagnosticar deadlocks `40P01` en la prueba real de 500 llamadas, *coalescing* de métricas, idempotencia end-to-end y blindaje del Reto 1) fueron validadas mediante pruebas ejecutadas localmente y están listas para sustentación técnica detallada.
