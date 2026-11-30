@@ -27,7 +27,8 @@ realtime-call-dispatcher/
 ├── .env.example                        # Variables de entorno documentadas
 ├── docs/
 │   ├── RETO_1_ESTRATEGIA_CONTACTABILIDAD.md  # Entregable completo Reto 1 + Pregunta final (+30%)
-│   └── ARCHITECTURE.md                       # Diagramas Mermaid, FSM, ACID, Twilio y prod roadmap
+│   ├── ARCHITECTURE.md                       # Diagramas Mermaid, FSM, ACID, Twilio y decisiones técnicas
+│   └── ENTERPRISE_SCALING_AWS.md             # Hoja de ruta Enterprise: Microservicios, SQS FIFO/Kafka y AWS Multi-AZ
 ├── apps/
 │   ├── api/                            # Backend NestJS Hexagonal
 │   │   ├── sql/001_init.sql            # Esquema idempotente con constraints UNIQUE
@@ -138,7 +139,8 @@ Además de los indicadores mínimos exigidos (llamadas entrantes, en distribuci�
 - **Instancia única de Socket.IO en local:** Para escalado horizontal multi-pod requiere habilitar `@socket.io/redis-adapter`.
 - **Sin autenticación/RBAC en el MVP:** Se omitió intencionalmente para priorizar concurrencia, consistencia y pruebas; en producción se añadiría JWT + roles (`ADMIN`, `SUPERVISOR`, `AGENT`) y un Banco de Llamadas Perdidas por agente.
 - **Puenteo SIP/WebRTC real:** `TwilioTelephonyAdapter.bridgeCallToAgent` documenta la llamada REST/TwiML sin contratar créditos telefónicos pagos.
-- **Pool compartido sin PgBouncer:** En producción se desplegaría PgBouncer en modo *transaction pooling* y workers BullMQ desacoplados del servidor HTTP.
+- **Pool compartido sin PgBouncer:** En producción se desplegaría PgBouncer / **Amazon RDS Proxy** en modo *transaction pooling* y workers desacoplados del servidor HTTP.
+- **Evolución Enterprise (Microservicios + Colas + AWS):** Ver hoja de ruta completa en [`docs/ENTERPRISE_SCALING_AWS.md`](./docs/ENTERPRISE_SCALING_AWS.md) (descomposición en 6 microservicios sobre ECS Fargate, Amazon SQS FIFO / MSK Kafka + DLQ, Aurora PostgreSQL Multi-AZ, ElastiCache Redis, Outbox Pattern y estimación de costos).
 
 ---
 
